@@ -34,3 +34,6 @@ outputs/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Local delivery archives
+*.zip

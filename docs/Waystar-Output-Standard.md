@@ -27,7 +27,7 @@ Payment/Check Date; Recheck.
 
 Paid amount and Claim status require exact casing. Historical Paid Amount,
 PaidAmount, Claim Status and ClaimStatus must not be overwritten or restyled as
-portal verification fields.
+portal verification fields, except for the uniform output alignment below.
 
 ## Input handling
 
@@ -61,10 +61,12 @@ blank permits processing. Never rewrite the user's LAT or Recheck values.
 - Header: Calibri 11 bold, D9E1F2 fill, 26pt height.
 - Data: Calibri 11, 20pt row height.
 - Standard cells: thin D3D3D3 borders. Gridlines visible on generated output sheets.
-- Currency: right aligned; multiline currency top aligned and wrapped.
-- Dates: centered; multiline dates top aligned and wrapped. Recheck centered.
-- Claim status: centered when short; left/top and wrapped when multiline or >25 chars.
-- Narrative fields: left aligned; top/wrapped when multiline or >20 chars.
+- All output cells, including headers, source columns, metadata and Summary:
+  left aligned horizontally and centered vertically (Align Left + Middle Align),
+  matching the user's reference on 2026-11-09.
+- Currency and dates: wrap multiline values.
+- Claim status: wrapped when multiline or >25 chars.
+- Narrative fields: wrapped when multiline or >20 chars.
 - Width: content length +3, clamped to each minimum below and maximum 50.
 
 | Field | Minimum width |

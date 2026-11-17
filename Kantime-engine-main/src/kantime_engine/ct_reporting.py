@@ -3,6 +3,7 @@ from copy import copy, deepcopy
 from dataclasses import replace
 from pathlib import Path
 import os
+import textwrap
 import uuid
 
 from openpyxl import Workbook, load_workbook
@@ -30,6 +31,14 @@ def recheck_disabled(value):
 def apply_ct_output_styling(ws, header_row=1, last_row=None):
     last_row = last_row or ws.max_row
     ws.sheet_view.showGridLines = True
+    # Match Excel's Align Left + Middle Align throughout the output, including
+    # source columns, metadata, headers and the generated Summary sheet.
+    for row in ws.iter_rows(min_row=header_row, max_row=last_row):
+        for cell in row:
+            alignment = copy(cell.alignment)
+            alignment.horizontal = "left"
+            alignment.vertical = "center"
+            cell.alignment = alignment
     minimum_widths = {"Claim ID / TRN": 16, "Billed Amount": 14, "Paid amount": 14,
                       "Claim status": 14, "Denial Reason": 20, "Last Action Taken": 20,
                       "Finalized Date": 14, "Payment/Check Number": 16,
@@ -50,31 +59,33 @@ def apply_ct_output_styling(ws, header_row=1, last_row=None):
         ws.row_dimensions[row].height = 20
     edge = Side(style="thin", color="D3D3D3")
     border = Border(left=edge, right=edge, top=edge, bottom=edge)
+    for header in ws[header_row]:
+        header.fill = PatternFill("solid", fgColor="D9E1F2")
+        font = copy(header.font)
+        font.color = "000000"
+        header.font = font
     for name, cells in columns:
         header = cells[0]
         header.font = Font(name="Calibri", size=11, bold=True, color="000000")
         header.fill = PatternFill("solid", fgColor="D9E1F2")
         header.border = border
-        header.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        header.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
         for cell in cells[1:]:
             cell.font = Font(name="Calibri", size=11)
             cell.border = border
             text = str(cell.value) if cell.value is not None else ""
             multiline = "\n" in text
             if name in {"Billed Amount", "Paid amount"}:
-                horizontal, top = "right", multiline
+                wrap = multiline
             elif name in {"Finalized Date", "Payment/Check Date"}:
-                horizontal, top = "center", multiline
+                wrap = multiline
             elif name == "Recheck":
-                horizontal, top = "center", False
+                wrap = False
             elif name == "Claim status":
-                top = multiline or len(text) > 25
-                horizontal = "left" if top else "center"
+                wrap = multiline or len(text) > 25
             else:
-                top = multiline or len(text) > 20
-                horizontal = "left"
-            cell.alignment = Alignment(horizontal=horizontal,
-                                       vertical="top" if top else "center", wrap_text=top)
+                wrap = multiline or len(text) > 20
+            cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=wrap)
         length = max(len(str(cell.value)) if cell.value is not None else 0 for cell in cells)
         ws.column_dimensions[header.column_letter].width = min(50, max(minimum_widths[name], length + 3))
 
@@ -100,6 +111,43 @@ def _set_recheck_validation(ws, column, header_row, last_row):
                                 showDropDown=False)
     ws.add_data_validation(validation)
     validation.add(f"{letter}{header_row + 1}:{letter}{last_row}")
+
+
+def fit_claims_output_layout(ws):
+    """Size the generated Claims view for wrapped descriptions and grouped claims."""
+    description_headers = {"Denial Reason", "Current Reason for Non - Payment",
+                           "Note(s)/ Follow Up", "Last Action Taken", "LastError"}
+    for cells in ws.iter_cols():
+        header = cells[0]
+        longest = max((len(line) for cell in cells
+                       for line in str(cell.value or "").splitlines()), default=0)
+        if header.value in description_headers:
+            minimum, maximum = 36, 72
+        elif header.value == "PatientName":
+            minimum, maximum = 24, 36
+        elif header.value in {"Claim status", "Pay. Status"}:
+            minimum, maximum = 20, 32
+        else:
+            minimum, maximum = 14, 36
+        ws.column_dimensions[header.column_letter].width = min(maximum, max(minimum, longest + 3))
+        for cell in cells:
+            alignment = copy(cell.alignment)
+            alignment.wrap_text = True
+            alignment.horizontal = "left"
+            alignment.vertical = "center"
+            cell.alignment = alignment
+
+    for row in ws.iter_rows():
+        height = 30 if row[0].row == 1 else 20
+        for cell in row:
+            width = ws.column_dimensions[cell.column_letter].width
+            # Leave room for font variation and Excel's cell padding.
+            usable = max(4, int((width - 2) * 0.9))
+            lines = sum(max(1, len(textwrap.wrap(line, width=usable)))
+                        for line in str(cell.value if cell.value is not None else "").split("\n"))
+            line_height = max(16, (cell.font.sz or 11) * 1.45)
+            height = max(height, lines * line_height + 6)
+        ws.row_dimensions[row[0].row].height = min(409.5, height)
 
 
 def _copy_report_sheet(source, workbook):
@@ -235,15 +283,27 @@ def generate_preserved_report(*, store, run, spec, statistics, detail_writer):
         detail_writer(store=store, run=replace(run, output_path=str(details_path)),
                       spec=replace(spec, preserve_source_workbook=False), statistics=statistics)
         details = load_workbook(details_path)
+        if not spec.include_source_sheets:
+            for sheet in list(workbook):
+                workbook.remove(sheet)
+        review_names = {sheet.name for sheet in spec.result_sheets} | {"Summary"}
         for sheet in details:
+            if not spec.include_source_sheets and sheet.title not in review_names:
+                continue
             copied = _copy_report_sheet(sheet, workbook)
             apply_ct_output_styling(copied)
+            if not spec.include_source_sheets and sheet.title != "Summary":
+                fit_claims_output_layout(copied)
             recheck_column = next((c.column for c in copied[1]
                                    if normalize_header(c.value) == "recheck"), None)
             if recheck_column and copied.max_row > 1:
                 _set_recheck_validation(copied, recheck_column, 1, copied.max_row)
-        workbook.active = workbook.sheetnames.index(ws.title)
-        ws.sheet_state = "visible"
+        if spec.include_source_sheets:
+            workbook.active = workbook.sheetnames.index(ws.title)
+            ws.sheet_state = "visible"
+        else:
+            primary = next((sheet.name for sheet in spec.result_sheets if sheet.primary), "Summary")
+            workbook.active = workbook.sheetnames.index(primary)
         with temp.open("wb") as handle:
             workbook.save(handle)
         workbook.close()

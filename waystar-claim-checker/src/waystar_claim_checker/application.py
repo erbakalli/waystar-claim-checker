@@ -68,6 +68,17 @@ CLAIM_COLUMNS = (
 )
 
 
+def fill_rejected_amounts(values):
+    """Display missing monetary values as zero for returned or rejected claims."""
+    if str(values.get("claim_status") or "").strip().casefold() in {"return to provider", "rejected"}:
+        for column in CLAIM_COLUMNS:
+            if column.format == ColumnFormat.CURRENCY:
+                value = values.get(column.key)
+                if value is None or (isinstance(value, str) and not value.strip()):
+                    values[column.key] = 0
+    return values
+
+
 def claim_output(claim, invoice_amount=None):
     status = "PENDING" if claim.status.strip().casefold() == "suspense" else claim.status
     start = claim.from_date.strftime("%m/%d/%Y") if claim.from_date else ""
@@ -75,7 +86,7 @@ def claim_output(claim, invoice_amount=None):
     visit_date = f"{start} - {end}" if start and end else start or end
     difference = claim.billed - claim.paid if claim.billed is not None and claim.paid is not None else None
     amount = invoice_amount if invoice_amount is not None and str(invoice_amount).strip() else claim.billed
-    return dict(patient_full_name=claim.patient_full_name, pcn=claim.invoice,
+    return fill_rejected_amounts(dict(patient_full_name=claim.patient_full_name, pcn=claim.invoice,
                 visit_date=visit_date,
                 visit_supply_expense=claim.billed,
                 invoice_date=claim.received_date, amount=amount, source_paid_amount=claim.paid,
@@ -86,7 +97,7 @@ def claim_output(claim, invoice_amount=None):
                 denial_reason=claim.primary_reason, finalized_date=claim.paid_date,
                 check_number=claim.check_number or ("--" if claim.paid == 0 else ""),
                 check_date=claim.check_date, notes=claim.notes,
-                claim_status=status)
+                claim_status=status))
 
 
 def not_found_output(source, result):
@@ -201,7 +212,7 @@ def resume_from_excel(source):
                 if column.key == "claim_status" and str(item).strip().casefold() == "suspense":
                     item = "PENDING"
                 record[column.key] = item
-        values["claim_rows"] = records
+        values["claim_rows"] = [fill_rejected_amounts(record) for record in records]
     values["claim_status"] = claim_status
     return RowResult(disposition, values=values)
 
@@ -265,6 +276,7 @@ WORKBOOK = WorkbookSpec(
     save_copy_if_locked=True,
     processing_revision="multi-emr-ct-v11-adaptive-reasons",
     preserve_source_workbook=True,
+    include_source_sheets=False,
     metadata_columns={"Office": "office", "Payor": "contract", "Identity Review": "identity_review"},
     resume_result_factory=resume_from_excel,
 )

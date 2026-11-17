@@ -28,25 +28,22 @@ Collection Transformer v4 reports from HHAeXchange, AlayaCare and KanTime are
 supported, including CSV inputs. Invoice aliases include `Invoice #`,
 `InvoiceNumber`, `Invoice Number` and `Invoice No`.
 
-The exported workbook opens on the selected source worksheet. Original headers,
-column positions, formulas, other sheets and unrelated validations are retained.
+The exported workbook contains only Claims and Summary and opens on Claims.
+Source worksheets, unrelated sheets and the internal Results sheet are excluded.
 Portal results use the exact headers `Claim ID / TRN`, `Billed Amount`,
 `Paid amount`, `Claim status`, `Denial Reason`, `Finalized Date`,
-`Payment/Check Number` and `Payment/Check Date`. Raw `Paid Amount` and
-`Claim Status` remain separate. Existing exact portal columns are updated;
-missing columns are appended. Existing `Last Action Taken`/`LAT` and `Recheck`
-headers, positions and values are retained. Missing tracking columns are appended;
-existing columns are never moved to enforce adjacency.
+`Payment/Check Number` and `Payment/Check Date`. Existing tracking values from
+`Last Action Taken`/`LAT` and `Recheck` are carried into Claims.
 
 Rows with Recheck set to `No`, `N`, `False` or `0` bypass portal searches and retain
 their prior portal results. Recheck has an active YES/NO dropdown. Portal columns
 use the standard blue headers, Calibri 11, thin grey borders, 26pt header and 20pt
-data rows, visible gridlines, and widths capped at 50. Multiple claims are numbered
-within the portal cells, keeping the original invoice rows in place.
+data rows, visible gridlines, and content-aware column widths and row heights.
+Long descriptions wrap in columns up to 72 characters wide. Multiple claims are numbered
+within the portal cells on a single invoice row.
 
-Claims, Summary and Results remain supplementary review sheets. When a source
-sheet already has one of these names, its new review sheet uses a `Checker`
-prefix. Select the latest Claims review sheet to import Excel progress into a
+Claims contains the exported invoice and claim rows; Summary contains run totals.
+Select the Claims sheet to import Excel progress into a
 fresh local database. The original file is unchanged; output is saved atomically
 to a separate report. Workbook preservation uses openpyxl's normal workbook mode,
 so export memory grows with workbook size.
@@ -118,17 +115,13 @@ layout used by your account before processing production workbooks.
 
 ## Waystar master-standard interpretation
 
-Existing input headers, positions, tracking history, formulas and unrelated
-worksheets take priority over the reference's conflicting LAT reordering example.
-When both Denial Reason and Last Action Taken are missing, they are appended
-adjacently in that order. Existing LAT/Last Action Taken columns are never moved.
+The original input file keeps its headers, positions, tracking history, formulas
+and unrelated worksheets. Only Claims and Summary are included in the output.
 
 The ten standard output/tracking columns use the reference's per-column minimum
-widths, maximum width 50, and multiline alignment in the main worksheet and in
-generated review sheets. Recheck validation is also present on generated sheets
-that contain that column. Summary gridlines are visible; unrelated input sheets
-retain their presentation. Standardized columns are the styling exception to
-preserving original input cell styles.
+widths and multiline alignment in Claims. Description columns expand up to 72
+characters and row heights grow to fit wrapped text. Recheck validation
+is present in Claims. Summary gridlines are visible.
 
 For Waystar, keep the actual verified Primary Reason description even for fully
 paid claims (explicit user-approved exception). A known zero paid amount without
