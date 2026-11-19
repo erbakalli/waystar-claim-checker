@@ -1,5 +1,6 @@
 """Synthetic Collection Transformer v4 workbook preservation regressions."""
 from datetime import date
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 import sys
@@ -27,7 +28,8 @@ from waystar_claim_checker.claims import Claim, money, service_date
 class MultiEMRTests(unittest.TestCase):
     def session(self, root):
         app = create_application()
-        return WorkbookSession(app.automation.spec.workbook, app.automation.spec.variants[0],
+        # Exercise the engine's optional source-preserving export mode.
+        return WorkbookSession(replace(app.automation.spec.workbook, include_source_sheets=True), app.automation.spec.variants[0],
                                plugin_id=app.spec.id, output_policy=app.spec.output,
                                app_paths=ApplicationPaths("ct-test", "ct-test", root / "state"))
 
@@ -104,7 +106,7 @@ class MultiEMRTests(unittest.TestCase):
                         self.assertTrue(sheet.sheet_view.showGridLines)
                         self.assertEqual(sheet["K1"].fill.fgColor.rgb, "00D9E1F2")
                         self.assertEqual(sheet["K2"].border.left.color.rgb, "00D3D3D3")
-                        self.assertEqual(sheet["K2"].alignment.horizontal, "right")
+                        self.assertEqual(sheet["K2"].alignment.horizontal, "left")
                         self.assertEqual(sheet["K2"].font.name, "Calibri")
                         self.assertLessEqual(sheet.column_dimensions["K"].width, 50)
                         validations = sheet.data_validations.dataValidation

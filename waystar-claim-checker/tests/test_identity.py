@@ -123,14 +123,23 @@ class IdentityTests(unittest.TestCase):
                     ws = report.active
                     rows = list(ws.values)
                     headers = rows[0]
-                    self.assertEqual(headers[:3], ("Invoice No", "Payer", "Payor"))
-                    self.assertEqual(rows[1][1], "National Government Services")
-                    self.assertEqual(rows[2][1], "Palmetto GBA")
+                    self.assertEqual(report.sheetnames, ["Claims", "Summary"])
+                    self.assertEqual(ws.title, "Claims")
                     self.assertEqual(rows[1][headers.index("Office")], "Synthetic Portal Office")
                     self.assertEqual(rows[1][headers.index("Payor")], "NGS")
-                    self.assertIsNone(rows[1][headers.index("Identity Review")])
+                    self.assertIsNone(rows[1][headers.index("LastError")])
                     self.assertIsNone(rows[2][headers.index("Payor")])
-                    self.assertIn("Payor mismatch", rows[2][headers.index("Identity Review")])
+                    self.assertIn("Payor mismatch", rows[2][headers.index("LastError")])
+                    source_book = load_workbook(source)
+                    try:
+                        source_rows = list(source_book.active.values)
+                        self.assertEqual(source_rows[0], ("Invoice No", "Payer", "Payor"))
+                        self.assertEqual(source_rows[1][1], "National Government Services")
+                        self.assertEqual(source_rows[2][1], "Palmetto GBA")
+                        self.assertIsNone(source_rows[1][2])
+                        self.assertIsNone(source_rows[2][2])
+                    finally:
+                        source_book.close()
                     claims = list(report["Claims"].values)
                     self.assertIsNone(claims[2][claims[0].index("Payor")])
                     self.assertIn("Payor mismatch", claims[2][claims[0].index("LastError")])

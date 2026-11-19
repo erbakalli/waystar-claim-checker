@@ -73,7 +73,8 @@ class ExcelResumeTests(unittest.TestCase):
                 self.assertEqual(second.store.completed_count(second.run.id), 2)
                 exported = load_workbook(second.export_report(), data_only=True)
                 try:
-                    rows = list(exported["Checker Claims"].values)
+                    self.assertEqual(exported.sheetnames, ["Claims", "Summary"])
+                    rows = list(exported["Claims"].values)
                     data = [dict(zip(rows[0], row)) for row in rows[1:]]
                     self.assertEqual(data[0]["Claim status"], "1. Paid\n2. PENDING")
                     self.assertEqual(data[0]["Claim ID / TRN"], "1. 0000\n2. 0001")
@@ -110,7 +111,8 @@ class ExcelResumeTests(unittest.TestCase):
                 self.assertEqual(restored.finish_batch(), 0)
                 final = load_workbook(restored.export_report(), data_only=True)
                 try:
-                    rows = list(final["Checker Claims"].values)
+                    self.assertEqual(final.sheetnames, ["Claims", "Summary"])
+                    rows = list(final["Claims"].values)
                     for row in rows[1:]:
                         values = dict(zip(rows[0], row))
                         self.assertEqual(values["AutomationStatus"], "Done")

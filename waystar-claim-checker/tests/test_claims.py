@@ -134,7 +134,8 @@ class MatchingTests(unittest.TestCase):
                         self.assertEqual(rows[1][rows[0].index("InvoiceNumber")], "000123")
                         self.assertEqual(rows[1][rows[0].index("Claim ID / TRN")], "000456")
                         self.assertEqual(rows[1][rows[0].index("Amount")], 100)
-                        self.assertIn("Comments", next(report["Results"].iter_rows(values_only=True)))
+                        self.assertEqual(report.sheetnames, ["Claims", "Summary"])
+                        self.assertIn("Note(s)/ Follow Up", rows[0])
                     finally:
                         report.close()
                     self.assertEqual(source.read_bytes(), original)
@@ -386,9 +387,10 @@ class MatchingTests(unittest.TestCase):
                     self.assertEqual(rows[1][headers.index("Payment/Check Number")], "1. 0000123\n2. 0000123")
                     self.assertEqual(report["Claims"]["AD2"].number_format, "@")
                     self.assertEqual(rows[1][headers.index("AutomationStatus")], "Done")
-                    self.assertEqual(report["Claims"]["A1"].fill.fgColor.rgb, "003D5A73")
+                    self.assertEqual(report["Claims"]["A1"].fill.fgColor.rgb, "00D9E1F2")
                     self.assertEqual(report["Claims"]["A1"].font.name, "Calibri")
-                    self.assertEqual(report["Claims"].column_dimensions["AA"].width, 50)
+                    self.assertGreater(report["Claims"].column_dimensions["AA"].width, 50)
+                    self.assertLessEqual(report["Claims"].column_dimensions["AA"].width, 72)
                     summary_values = dict(report["Summary"].iter_rows(min_row=3, values_only=True))
                     self.assertEqual(summary_values["Claims returned"], 2)
                     self.assertEqual(rows[2][headers.index("Sr #")], 2)
@@ -406,9 +408,8 @@ class MatchingTests(unittest.TestCase):
                             if header not in available:
                                 self.assertIsNone(value, header)
                     self.assertEqual(report["Claims"].auto_filter.ref, "A1:AH4")
-                    self.assertEqual(report.sheetnames, ["NGS", "Claims", "Summary", "Results"])
-                    self.assertEqual(report.active.title, "NGS")
-                    self.assertEqual(report["Results"].sheet_state, "hidden")
+                    self.assertEqual(report.sheetnames, ["Claims", "Summary"])
+                    self.assertEqual(report.active.title, "Claims")
                     self.assertEqual(report["Claims"].freeze_panes, "A2")
                     self.assertTrue(report["Claims"]["O2"].alignment.wrap_text)
                     for row in report["Claims"].iter_rows():
@@ -417,7 +418,8 @@ class MatchingTests(unittest.TestCase):
                                 self.assertEqual(edge.style, "thin")
                                 header = report["Claims"].cell(1, cell.column).value
                                 self.assertEqual(edge.color.rgb, "00D3D3D3" if header in OUTPUT_FIELDS else "00D9D9D9")
-                    self.assertEqual(report["Claims"].row_dimensions[2].height, 20)
+                    self.assertGreater(report["Claims"].row_dimensions[2].height, 20)
+                    self.assertLessEqual(report["Claims"].row_dimensions[2].height, 409.5)
                     self.assertEqual(len(report["Claims"].conditional_formatting), 1)
                 finally:
                     report.close()
@@ -498,9 +500,14 @@ class MatchingTests(unittest.TestCase):
                     summary = dict(report["Summary"].iter_rows(min_row=3, values_only=True))
                     self.assertEqual(summary["Claims returned"], 0)
                     self.assertEqual(summary["Invoices checked"], 1)
-                    original_rows = list(report["Results"].iter_rows(values_only=True))
-                    original_row = dict(zip(original_rows[0], original_rows[1]))
-                    self.assertEqual(original_row["Comments"], "Original follow-up comment")
+                    self.assertEqual(report.sheetnames, ["Claims", "Summary"])
+                    source_book = load_workbook(source, data_only=False)
+                    try:
+                        original_rows = list(source_book.active.values)
+                        original_row = dict(zip(original_rows[0], original_rows[1]))
+                        self.assertEqual(original_row["Comments"], "Original follow-up comment")
+                    finally:
+                        source_book.close()
                 finally:
                     report.close()
                 self.assertEqual(source.read_bytes(), original)
@@ -659,17 +666,24 @@ class MatchingTests(unittest.TestCase):
                 self.assertEqual(count, 1)
                 record = session.claim_next(batch)
                 with patch("waystar_claim_checker.application.ClaimsPage") as page:
-                    page.return_value.search.return_value = [claim(invoice="INV-01")]
+                    page.return_value.search.return_value = [claim(invoice="INV-01", notes="Synthetic portal follow-up")]
                     result = app.automation.process_row(record, SimpleNamespace(cancellation=CancellationToken()))
                 session.commit(record, result)
                 session.finish_batch()
                 report = load_workbook(session.export_report(), data_only=True)
                 try:
-                    rows = list(report["Results"].iter_rows(values_only=True))
+                    self.assertEqual(report.sheetnames, ["Claims", "Summary"])
+                    rows = list(report["Claims"].iter_rows(values_only=True))
                     headers = rows[0]
-                    self.assertEqual(rows[1][headers.index("Comments")], v["comments"])
-                    self.assertIn("PCN search complete", rows[1][headers.index("Claim Checker Comments")])
+                    self.assertEqual(rows[1][headers.index("Note(s)/ Follow Up")], claim(invoice="INV-01", notes="Synthetic portal follow-up").notes)
+                    self.assertIn("PCN search complete", result.values["checker_comments"])
                     self.assertIn("Payment/Check Date", headers)
+                    source_book = load_workbook(source)
+                    try:
+                        source_rows = list(source_book.active.values)
+                        self.assertEqual(source_rows[1][source_rows[0].index("Comments")], v["comments"])
+                    finally:
+                        source_book.close()
                 finally:
                     report.close()
                 self.assertEqual(source.read_bytes(), original)

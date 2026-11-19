@@ -156,13 +156,16 @@ Per nje prove reale fillestare, vendos Claims per batch ne 1.
 ## Master-standard alignment (Waystar)
 
 See the repository README's master-standard interpretation. Standard output
-columns in generated Claims/Results sheets now use the same blue headers,
-per-column minimum widths, 50-character maximum and multiline alignment as the
-preserved main sheet. Recheck dropdowns are applied to generated review sheets.
+columns in the generated Claims sheet use the same blue headers,
+per-column minimum widths and multiline alignment. Claims columns adapt to their
+content, with wider description columns and row heights sized for long reasons.
+Recheck dropdowns are applied to generated review sheets.
 Input aliases are shared with the Not Found fallback, including Client Name,
 Invoice #, Total Billed, Billed, Member ID, Client ID and DOS. Real Waystar reasons
 remain in Denial Reason for fully paid claims. Existing input column positions,
-LAT/Recheck values, formulas and unrelated input sheets remain preserved.
+LAT/Recheck values and formulas remain preserved in the input file. The exported
+workbook contains only Claims and Summary, opens on Claims, and excludes source
+worksheets and the internal Results sheet.
 
 ## Office and Payor detection
 
