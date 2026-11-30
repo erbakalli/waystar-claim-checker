@@ -18,9 +18,8 @@ waystar-claim-checker\.venv\Scripts\python.exe waystar-claim-checker\main.py
 ```
 
 Sign in to Waystar and complete MFA in the application browser. Select the input
-workbook, then start automation. The default batch size is 10 invoices.
-Use **Open Output File** to open the latest successfully saved report and
-**Open Output Folder** to open its folder. The file button becomes available
+workbook, then start automation. The default batch size is 10 invoices. Browser options are under Settings (gear icon); both the separate automation window and personal Edge connection are supported. Open Browser starts at https://login.zirmed.com/ui.
+Use **Open Output File** to open the latest successfully saved report. The file button becomes available
 after a report is saved and follows any `Updated` copy created when Excel has
 the previous report open.
 

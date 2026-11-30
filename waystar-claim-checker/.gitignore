@@ -6,4 +6,5 @@ dist/
 .kantime-build/
 portal-profile.json
 *.xlsx
+!tests/fixtures/ct_v4/*.xlsx
 *Output/

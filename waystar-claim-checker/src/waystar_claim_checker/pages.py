@@ -185,9 +185,22 @@ class ClaimsPage:
     def page(self):
         top = self.context.page
         if self.auto_portal:
+            # Most integrations have exactly one Claims document. Its URL is
+            # already known to Playwright; probing the search input on every
+            # property access adds browser round trips to every wait predicate.
+            surfaces = []
+            for surface in [top, *(frame for frame in top.frames if frame is not top.main_frame)]:
+                address = urlparse(_surface_url(surface))
+                if (address.hostname in ("claimseditor.ecorpnet.com", "analytics.ecorpnet.com")
+                        and not address.path.lower().endswith('/reason.aspx')):
+                    surfaces.append(surface)
+            if len(surfaces) == 1:
+                self.portal_host = urlparse(_surface_url(surfaces[0])).hostname
+                self.start_url = HH_CLAIMS_URL if self.portal_host == "analytics.ecorpnet.com" else CLAIMS_URL
+                return surfaces[0]
             candidates = []
             observed_hosts = set()
-            for surface in [top, *top.frames]:
+            for surface in surfaces:
                 address = urlparse(_surface_url(surface))
                 if (address.hostname not in ("claimseditor.ecorpnet.com", "analytics.ecorpnet.com")
                         or address.path.lower().endswith("/reason.aspx")):
@@ -332,7 +345,8 @@ class ClaimsPage:
         """Read explicit payer labels, never infer a payer from a portal hostname."""
         from .identity import canonical_payor, identity_key
         values = {}
-        for surface in [self.page, self.context.page, *self.context.page.frames]:
+        surfaces = [self.page, self.context.page, *self.context.page.frames]
+        for surface in {id(surface): surface for surface in surfaces}.values():
             self.context.cancellation.raise_if_cancelled()
             if urlparse(_surface_url(surface)).hostname not in ("mgmt.zirmed.com", self.portal_host):
                 continue

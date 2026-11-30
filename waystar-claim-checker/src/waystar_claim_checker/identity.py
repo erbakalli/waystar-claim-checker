@@ -3,7 +3,7 @@ import re
 from .claims import clean_input_value
 
 OFFICE_HEADERS = ("Office", "Agency", "Agency Name", "Office Name")
-PAYOR_HEADERS = ("Payor", "Payer", "Payor Name", "Payer Name", "Contract", "Insurance", "Insurance Name")
+PAYOR_HEADERS = ("Payor", "Payer", "Payor Name", "Payer Name", "Contract", "Insurance", "Insurance Name", "Payer Source")
 
 
 def identity_text(value):

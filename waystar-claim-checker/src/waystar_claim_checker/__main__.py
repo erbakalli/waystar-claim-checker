@@ -107,6 +107,7 @@ def main():
                     assert not window.loading_frame.winfo_manager()
                 window.log("Opening claim: TEST-CLAIM | Invoice No: TEST-INVOICE\n")
                 assert window.current_claim_var.get() == "Opening claim: TEST-CLAIM | Invoice No: TEST-INVOICE"
+                assert not hasattr(window, "search_vars")
                 window.log("Reading the Primary Reason popup...\n")
                 assert "TEST-CLAIM" in window.current_claim_var.get()
                 window.finish_progress(1, 1, complete=True)
@@ -154,28 +155,56 @@ def main():
                     return found
 
                 assert visible_buttons(window.root) == [
-                    "Open Browser", "Start Automation", "End Automation",
-                    "Open Output File", "Open Output Folder"
+                    "Open Logs", "New run", "\u2699",
+                    "Open Browser", "Start Automation", "End Automation", "Open Output File"
                 ]
                 for button in (window.open_button, window.start_button, window.stop_button,
-                               window.output_file_button, window.output_button):
+                               window.output_file_button):
                     assert button.cget("fg") == "white"
                     assert button.cget("disabledforeground") == "white"
-                assert window.output_file_button.cget("bg") == "#0F766E"
-                assert window.output_button.cget("bg") == "#38BDF8"
+                assert window.output_file_button.cget("bg") == "#475569"
+                assert not window.output_button.winfo_manager()
+                for width, height in ((760, 600), (720, 580), (1024, 680)):
+                    window.root.geometry(f"{width}x{height}")
+                    window.root.update_idletasks()
+                    file_field = window.field_widgets["workbook"]
+                    batch_field = window.field_widgets["batch_size"]
+                    assert file_field.winfo_height() == batch_field.winfo_height()
+                    assert file_field.winfo_x() == batch_field.winfo_x()
+                    assert file_field.winfo_width() == batch_field.winfo_width()
+                    main_buttons = (window.open_button, window.start_button,
+                                    window.stop_button, window.output_file_button)
+                    widths = [button.winfo_width() for button in main_buttons]
+                    assert max(widths) - min(widths) <= 1
+                    assert len({button.winfo_height() for button in main_buttons}) == 1
+                    assert window.log_button.winfo_height() == window.new_run_button.winfo_height()
+                    assert not hasattr(window, "search_vars")
+                window._open_settings()
+                assert window._settings_window.winfo_exists()
+                browser_row = next(i for i, field in enumerate(application.spec.automation.fields) if field.key == "browser_mode")
+                assert not window.dynamic_form.grid_slaves(row=browser_row)
+                assert tuple(window.settings_browser_combo.cget("values")) == ("Separate automation window", "Use my open Edge")
+                window._settings_window.destroy()
+                window.set_progress(2, 5)
+                assert window.progress_percent.get() == "40.0% (2/5)"
+                window._field_vars["workbook"].set("test.xlsx")
+                window.new_run_button.invoke()
+                assert window._field_vars["workbook"].get() == ""
+                assert window._field_vars["browser_mode"].get() == "Separate automation window"
+                assert window.progress_percent.get() == "0%"
                 window.set_export_recovery(True)
                 window.set_state("ready")
                 window.root.update_idletasks()
                 assert visible_buttons(window.root) == [
-                    "Open Browser", "Start Automation", "Export Results", "End Automation",
-                    "Open Output File", "Open Output Folder"
+                    "Open Logs", "New run", "\u2699",
+                    "Open Browser", "Start Automation", "Export Results", "End Automation", "Open Output File"
                 ]
                 assert str(window.export_button.cget("state")) == "normal"
                 window.set_export_recovery(False)
                 window.root.update_idletasks()
                 assert visible_buttons(window.root) == [
-                    "Open Browser", "Start Automation", "End Automation",
-                    "Open Output File", "Open Output Folder"
+                    "Open Logs", "New run", "\u2699",
+                    "Open Browser", "Start Automation", "End Automation", "Open Output File"
                 ]
                 row = next(index for index, field in enumerate(application.spec.automation.fields)
                            if field.key == "workbook")

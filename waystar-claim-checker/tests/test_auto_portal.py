@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +20,37 @@ from waystar_claim_checker.pages import ClaimsPage, CLAIMS_URL, HH_CLAIMS_URL
 
 
 class AutomaticPortalTests(unittest.TestCase):
+    def test_single_claims_document_needs_no_visibility_round_trips_and_tracks_replacement(self):
+        variant = create_application().resolve("Any agency", "Automatic")
+        top = Mock(url="https://mgmt.zirmed.com/claims")
+        first = Mock(url="https://analytics.ecorpnet.com/member/claims")
+        top.main_frame = Mock(url=top.url)
+        top.frames = [top.main_frame, first]
+        adapter = ClaimsPage(SimpleNamespace(page=top, variant=variant), {"search_input": "#search"})
+        for _ in range(20):
+            self.assertIs(adapter.page, first)
+        first.locator.assert_not_called()
+        top.locator.assert_not_called()
+        replacement = Mock(url="https://claimseditor.ecorpnet.com/member/claims")
+        top.frames = [top.main_frame, replacement]
+        self.assertIs(adapter.page, replacement)
+        self.assertEqual(adapter.start_url, CLAIMS_URL)
+        replacement.locator.assert_not_called()
+        # A later second portal still requires the full ambiguity check.
+        top.frames.append(first)
+        with self.assertRaises(PortalAutomationError):
+            _ = adapter.page
+
+    def test_direct_claims_page_is_not_probed_twice_as_its_main_frame(self):
+        variant = create_application().resolve("Any agency", "Automatic")
+        top = Mock(url="https://analytics.ecorpnet.com/member/claims")
+        top.main_frame = Mock(url=top.url)
+        top.frames = [top.main_frame]
+        adapter = ClaimsPage(SimpleNamespace(page=top, variant=variant), {"search_input": "#search"})
+        self.assertIs(adapter.page, top)
+        top.locator.assert_not_called()
+        top.main_frame.locator.assert_not_called()
+
     def test_automatic_sheet_selection_never_picks_one_of_multiple_payers_silently(self):
         variant = create_application().resolve("Any agency", "Automatic")
         chosen = []

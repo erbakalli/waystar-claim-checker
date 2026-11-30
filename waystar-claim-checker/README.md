@@ -10,18 +10,40 @@ starting. When more than one candidate is visible, it stops instead of guessing.
 Choose the worksheet when prompted if more than one Medicare/NGS sheet matches.
 Office and Payor values are read from input identity columns or explicit portal
 labels; conflicting values are flagged for review before searching. A payer
-is never inferred from the portal hostname. A new browser starts at the standard
-Claims integration; navigate inside Waystar to the Claims portal you need.
+is never inferred from the portal hostname. A new browser starts at the Waystar login page; navigate inside Waystar to the Claims portal you need.
 
 # Waystar Claim Checker
 
 Programi perdor vetem automatizimin live te Waystar.
 
+## Input nga Collection Transformer v4.0.0
+
+Zgjidh direkt Excel-in e transformuar (.xlsx); nuk ka nevoje te riemertosh kolonat.
+Jane verifikuar output-et e ZIP-it Collection Transformer v4.0.0 (1): KanTime
+Receivables Aging, KanTime Invoice (Invoice No. / Statement Period), AlayaCare
+dhe HHAeXchange me emra kolonash te bashkuar ose me hapesira. Nese kerkohet,
+zgjidh worksheet-in qe permban te dhenat e transformuara.
+
+Kerkimi vazhdon te perdore Invoice No / Invoice Number / InvoiceNumber / Invoice #.
+ID_for_Portal, emrat Client First Name / Client Last Name dhe Payer Source njihen.
+Per Not Found, Statement Period ndahet ne datat reale te sherbimit; StartDate dhe
+EndDate qe CT shton si dritare DOS +/- 7 dite nuk paraqiten si periudhe sherbimi.
+Recheck = No anashkalohet dhe Last Action Taken ruhet ne raport.
+Input-i i transformuar, kolonat e tij, formulat dhe formatimi nuk ndryshohen.
+Rezultati mbetet raport me Claims dhe Summary; te dhenat e gjetura ne portal
+kane perparesi ndaj fallback-ut nga input-i. Testet perdorin vetem te dhena sintetike.
+
+Nderfaqja ndjek paraqitjen e Cigna Claim Checker: kater butonat kryesore ne nje
+rresht, progres me perqindje dhe numerim, Open Logs dhe New run. New run
+pastron zgjedhjen e input-it dhe ekranin e progresit; menyra e browser-it dhe
+sesioni i login-it ruhen. Separate automation window dhe Use my open Edge
+mbeten te disponueshme te Settings (ikona e cilesimeve). Ikona e cilesimeve prane New run hap opsionet e browser-it. Open Output Folder eshte hequr.
+
 ## Nisja
 
 Hap Run Claims.cmd. Ai nis dist/Waystar Claim Checker.exe.
 Nuk kerkohet Python per executable-in. Microsoft Edge duhet te jete i instaluar.
-Te Browser zgjidh njeren nga dy menyrat:
+Te Settings (ikona e cilesimeve) zgjidh njeren nga dy menyrat:
 - Separate automation window (zgjedhja fillestare): hap Edge te programit dhe kryen login ne Waystar.
 - Use my open Edge: lidhet me Edge ku punon zakonisht dhe perdor sesionin ekzistues.
   Ne ate Edge hap edge://inspect/#remote-debugging dhe aktivizo
@@ -43,9 +65,9 @@ Te Browser zgjidh njeren nga dy menyrat:
    Insurance ID, datat, Invoice Amount dhe Comments jane opsionale; kerkimi perdor PCN.
    Ne rezultatet e portalit, Beneficiary ID, DCN dhe Claim Status mund te jene bosh.
    Rreshtat pranohen kur PCN perputhet me kerkimin; fushat qe mungojne mbeten bosh ne output.
-2. Kliko Open Browser dhe kryej login/MFA ne Waystar.
-   NGS hap integrimin tabappid=87 (claimseditor.ecorpnet.com).
-   HH - Medicare hap integrimin tabappid=85 (analytics.ecorpnet.com).
+2. Kliko Open Browser: hap https://login.zirmed.com/ui dhe kryej login/MFA ne Waystar.
+   Pas login-it, kerkimi NGS perdor integrimin tabappid=87 (claimseditor.ecorpnet.com).
+   Kerkimi HH - Medicare perdor integrimin tabappid=85 (analytics.ecorpnet.com).
    Portali zbulohet nga faqja Claims e hapur; Office merret nga input-i ose Account i portalit, duke shenuar konfliktet per kontroll.
    Kjo lidhje nuk ndryshon automatikisht Account-in ne Waystar.
    Open Browser punon edhe pa Excel te zgjedhur; perdor tab-in Waystar te hapur

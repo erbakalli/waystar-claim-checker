@@ -18,6 +18,19 @@ from waystar_claim_checker.application import create_application
 
 
 class PortalTests(unittest.TestCase):
+    def test_payor_identity_reads_each_document_once(self):
+        top = Mock(url="https://mgmt.zirmed.com/claims")
+        claims = Mock(url="https://analytics.ecorpnet.com/member/claims")
+        top.main_frame = Mock(url=top.url)
+        top.frames = [claims]
+        context = SimpleNamespace(page=top, cancellation=Mock(),
+                                  variant=create_application().resolve("Any agency", "Automatic"))
+        adapter = ClaimsPage(context, {})
+        with patch.object(adapter, "_identity_text", return_value="Payer: NGS") as read:
+            self.assertEqual(adapter.read_payor(), "NGS")
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual({id(item.args[0]) for item in read.call_args_list}, {id(top), id(claims)})
+
     def test_document_confirmation_requires_successful_current_frame(self):
         for case in ('current', 'loading', 'other_frame', 'other_url', 'http_error', 'xhr'):
             with self.subTest(case=case):

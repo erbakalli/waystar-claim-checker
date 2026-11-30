@@ -15,15 +15,17 @@ from .claims import identifier, money, service_date, clean_input_value
 from kantime_engine.spreadsheet_source import normalize_header
 from kantime_engine.ct_reporting import recheck_disabled
 from .pages import CLAIMS_URL, HH_CLAIMS_URL, ClaimsPage, load_profile
+
+LOGIN_URL = "https://login.zirmed.com/ui"
 from .identity import OFFICE_HEADERS, PAYOR_HEADERS, resolve_identity, identity_text
 
 # Shared point-of-use aliases; source headers and cells are never renamed.
 INPUT_ALIASES = {
     "patient": ("Patient Name", "PatientName", "Client Name", "FullName", "Patient Full Name"),
-    "visit": ("Visit Date", "VisitDate", "Date of Service", "DOS", "Statement Period Start Date", "StartDate", "Stmt Start", "From Date"),
+    "visit": ("Visit Date", "VisitDate", "Date of Service", "DOS", "Statement Period Start Date", "StartDate", "Stmt Start", "From Date", "Service Date"),
     "invoice": ("Invoice #", "InvoiceNumber", "Invoice Number", "Invoice No", "PCN"),
     "amount": ("Invoice Amount", "Amount", "Billed Amount", "Total Billed", "Billed", "Total Charges"),
-    "alt_id": ("Alt Patient ID", "AltPatientID", "Member ID", "Client ID", "Insurance ID", "Beneficiary ID", "MBI"),
+    "alt_id": ("ID_for_Portal", "Alt Patient ID", "AltPatientID", "Member ID", "Insurance ID", "Beneficiary ID", "MBI", "Medicare ID", "Client ID"),
 }
 
 OUTPUT_KEYS = ("office", "patient_full_name", "pcn", "stmt_start", "stmt_end", "total_charges",
@@ -126,18 +128,36 @@ def not_found_output(source, result):
     patient_name = read(*INPUT_ALIASES["patient"])
     if patient_name is None:
         patient_name = " ".join(str(value).strip() for value in (
-            read("First Name", "FirstName", "Patient First Name"),
-            read("Last Name", "LastName", "Patient Last Name"),
+            read("First Name", "FirstName", "Patient First Name", "Client First Name"),
+            read("Last Name", "LastName", "Patient Last Name", "Client Last Name"),
         ) if value is not None)
-    start = read(*INPUT_ALIASES["visit"])
-    end = read("Statement Period End Date", "EndDate", "End Date", "Stmt End", "To Date")
+    start = read("Statement Period Start Date", "Stmt Start", "From Date")
+    # A saved Claims report already has separate service bounds. VisitDate is
+    # its formatted range and must not become the next export's start date.
+    if start is None and "automationstatus" in values:
+        start = read("StartDate")
+    if start is None:
+        start = read(*INPUT_ALIASES["visit"])
+    end = read("Statement Period End Date", "EndDate", "End Date", "Stmt End", "To Date", "Service End Date", "Thru Date")
+    combined = read("Statement Period")
+    if combined is not None and start is None:
+        bounds = re.split(r"\s+(?:[-\u2013\u2014]|to)\s+|(?<=\d)-(?=\d{1,2}/)", str(combined).strip(), maxsplit=1, flags=re.I)
+        start = bounds[0]
+        end = bounds[1] if len(bounds) == 2 else bounds[0]
+    # CT's StartDate/EndDate pad the invoice's DOS by seven days. They are
+    # search boundaries, not the actual service period shown on a missing claim.
+    raw_visit = read("VisitDate", "Date of Service", "DOS", "Service Date")
+    if (raw_visit is not None and read("StartDate") is not None
+            and read("EndDate") is not None and "automationstatus" not in values):
+        start = raw_visit
+        end = read("Statement Period End Date", "Stmt End", "To Date", "Service End Date", "Thru Date") or raw_visit
     period = " - ".join(value for value in (date_text(start), date_text(end)) if value)
     amount = read(*INPUT_ALIASES["amount"])
     notes = ["Not Found in Waystar. Patient and invoice data shown from input."] if not_found else []
     for value in (read("Invoice Notes", "Invoice Note"), read("Comments", "Note(s)/ Follow Up", "Notes")):
         if value is not None and str(value).strip() not in notes:
             notes.append(str(value).strip())
-    patient_id = read("Patient ID", "PatientID")
+    patient_id = read("Patient ID", "PatientID", "Client ID", "Account Number")
     insurance_id = read(*INPUT_ALIASES["alt_id"])
     if patient_id is not None and insurance_id is not None and str(patient_id) != str(insurance_id):
         notes.append(f"Patient ID (input): {patient_id}")
@@ -151,7 +171,7 @@ def not_found_output(source, result):
         invoice_date=read("Invoice Date", "InvoiceDate"),
         stmt_start=start, stmt_end=end, visit_date=period,
         amount=amount, total_charges=amount, visit_supply_expense=amount,
-        units=read("Units"), balance=read("Balance Amount", "Balance"),
+        units=read("Units", "Billing Units Sent", "Units Sent"), balance=read("Balance Amount", "Balance"),
         notes="\n".join(notes),
         claim_status="Not Found" if not_found else result.get("claim_status", ""),
         payment_status="Not Found" if not_found else "",
@@ -223,10 +243,10 @@ WORKBOOK = WorkbookSpec(
         ColumnSpec("invoice_no", "Invoice No", aliases=INPUT_ALIASES["invoice"], required=True, format=ColumnFormat.TEXT),
         ColumnSpec("insurance_id", "Insurance ID", aliases=INPUT_ALIASES["alt_id"] + ("Medicare ID",), format=ColumnFormat.TEXT),
         ColumnSpec("service_from", "Statement Period Start Date", aliases=INPUT_ALIASES["visit"], format=ColumnFormat.DATE),
-        ColumnSpec("service_to", "Statement Period End Date", aliases=("EndDate",), format=ColumnFormat.DATE),
+        ColumnSpec("service_to", "Statement Period End Date", aliases=("EndDate", "Service End Date", "Thru Date", "Stmt End", "To Date"), format=ColumnFormat.DATE),
         ColumnSpec("invoice_amount", "Invoice Amount", aliases=INPUT_ALIASES["amount"], format=ColumnFormat.CURRENCY),
         ColumnSpec("source_contract", "Contract", aliases=("Insurance", "Insurance Name"), format=ColumnFormat.TEXT),
-        ColumnSpec("source_payor", "Payor", aliases=("Payer", "Payor Name", "Payer Name"), format=ColumnFormat.TEXT),
+        ColumnSpec("source_payor", "Payor", aliases=("Payer", "Payor Name", "Payer Name", "Payer Source"), format=ColumnFormat.TEXT),
         ColumnSpec("source_payer", "Payer", aliases=("Payer Name",), format=ColumnFormat.TEXT),
         ColumnSpec("source_insurance", "Insurance", aliases=("Insurance Name",), format=ColumnFormat.TEXT),
         ColumnSpec("recheck", "Recheck", format=ColumnFormat.TEXT),
@@ -274,7 +294,7 @@ WORKBOOK = WorkbookSpec(
     hide_source_results=True,
     compact_summary=True,
     save_copy_if_locked=True,
-    processing_revision="multi-emr-ct-v11-adaptive-reasons",
+    processing_revision="multi-emr-ct-v12-transformer-v4-inputs",
     preserve_source_workbook=True,
     include_source_sheets=False,
     metadata_columns={"Office": "office", "Payor": "contract", "Identity Review": "identity_review"},
@@ -293,17 +313,17 @@ def automation_spec():
     hh_browser = replace(ngs_browser, start_url=HH_CLAIMS_URL,
                          page_url_patterns=("analytics.ecorpnet.com", "tabappid=85"))
     fields = (
+        InputFieldSpec("workbook", "Input file", FieldType.FILE,
+                       file_types=(("Collection workbook", "*.xlsx"), ("CSV report", "*.csv"))),
+        InputFieldSpec("batch_size", "Claims per batch", FieldType.POSITIVE_INTEGER, default=10),
         InputFieldSpec("browser_mode", "Browser", FieldType.CHOICE,
                        choices=("Separate automation window", "Use my open Edge"),
                        default="Separate automation window"),
-        InputFieldSpec("workbook", "Receivables Excel", FieldType.FILE,
-                       file_types=(("Collection workbook", "*.xlsx"), ("CSV report", "*.csv"))),
-        InputFieldSpec("batch_size", "Claims per batch", FieldType.POSITIVE_INTEGER, default=10),
     )
     return AutomationSpec(
         id="waystar-claims",
         name="Waystar Claim Checker",
-        description="Search Medicare claims by PCN (Invoice No) and export every returned claim.",
+        description="Waystar / Kantime \u2014 check claims, read details and save the Claims output.",
         variants=(
             VariantSpec("ngs", "Any agency", "NGS", SheetRule(name_aliases=("NGS",), confirm_match=True), browser=ngs_browser),
             VariantSpec("hh-medicare", "Any agency", "HH - Medicare",
@@ -316,8 +336,8 @@ def automation_spec():
         workbook=WORKBOOK,
         browser=ngs_browser,
         fields=fields,
-        run_policy=replace(RunPolicy(), think_max_seconds=2, max_row_attempts=3, backoff_base_seconds=2),
-        hints="Open Browser, sign in, and open the Claims portal you want to check. Select Receivables Excel, then Start Automation.",
+        run_policy=replace(RunPolicy(), think_max_seconds=0, max_row_attempts=3, backoff_base_seconds=2),
+        hints="Open Browser, then sign in to Waystar and complete MFA. Choose your browser in Settings. Start checks every invoice and saves the Claims output automatically.",
     )
 
 
@@ -334,6 +354,9 @@ class Automation(PortalAutomationBase):
 
     def browser_spec_for_inputs(self, inputs, variant):
         spec = super().browser_spec_for_inputs(inputs, variant)
+        # Browser launch starts at login; variant.browser keeps the Claims
+        # integration URL used by ClaimsPage after sign-in.
+        spec = replace(spec, start_url=LOGIN_URL)
         mode = inputs.get("browser_mode", "Separate automation window")
         if mode not in ("Separate automation window", "Use my open Edge"):
             raise ValueError("Select a valid Browser mode")
@@ -438,11 +461,12 @@ def create_application():
         spec=ApplicationSpec(
             api_version=API_VERSION, id=automation.spec.id, name=title, version="0.1.0",
             description=automation.spec.description, automation=automation.spec,
-            branding=BrandingSpec(window_title=title, show_header=False, show_agency=False, show_payer=False, primary_color="#075985",
+            branding=BrandingSpec(window_title=title, show_header=False, show_agency=False, show_payer=False, primary_color="#3E5B70",
+                                  height=600, minimum_height=580, success_color="#41765D", error_color="#995560",
                                   icon=str(assets / "waystar.ico"),
                                   start_button_label="Start Automation", stop_button_label="End Automation",
-                                  show_export=False, show_output_folder=True, show_output_file=True,
-                                  show_current_log=False),
+                                  show_export=False, show_output_folder=False, show_output_file=True,
+                                  show_current_log=True, current_log_button_label="Open Logs"),
             output=OutputPolicy(folder_suffix=" - Waystar Claims Output"),
         ), automation=automation, window_factory=create_window,
     )

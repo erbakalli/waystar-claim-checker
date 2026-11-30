@@ -1,0 +1,110 @@
+{
+  "kantime_aging": {
+    "sheet": "aging",
+    "headers": [
+      "First Name",
+      "Last Name",
+      "Patient ID",
+      "Insurance ID",
+      "Invoice No",
+      "Statement Period Start Date",
+      "Statement Period End Date",
+      "Invoice Amount",
+      "Payor",
+      "Last Action Taken",
+      "Recheck",
+      "Custom Column"
+    ],
+    "rows": 3,
+    "sha256": "57a40643710ce5fb7edd7c030dd8f632f6d5e17bb9e53a208b77646057d4a186"
+  },
+  "kantime_invoice": {
+    "sheet": "invoice",
+    "headers": [
+      "Client First Name",
+      "Client Last Name",
+      "Account Number",
+      "Insurance Id",
+      "Invoice No.",
+      "Statement Period",
+      "Invoice Amount",
+      "Payer Source",
+      "Last Action Taken",
+      "Recheck",
+      "Custom Column"
+    ],
+    "rows": 3,
+    "sha256": "597341b792b7a55cbeb01aad3d40936c770eeb5feff0763310bd8b74cdd7120f"
+  },
+  "alayacare": {
+    "sheet": "alaya",
+    "headers": [
+      "Client First Name",
+      "Client Last Name",
+      "Client ID",
+      "ID_for_Portal",
+      "DOB",
+      "Invoice Number",
+      "Date of Service",
+      "Total Billed",
+      "Payments",
+      "Billing Units Sent",
+      "Service Line ID",
+      "Contract",
+      "Last Action Taken",
+      "Recheck",
+      "Custom Column",
+      "StartDate",
+      "EndDate"
+    ],
+    "rows": 3,
+    "sha256": "018432c0b9dd312758e2a1d39c536ae398015e47f76513b6d12bff61d1535c29"
+  },
+  "hha": {
+    "sheet": "Detail Data",
+    "headers": [
+      "PatientName",
+      "Contract",
+      "InvoiceNumber",
+      "VisitDate",
+      "Amount",
+      "PaidAmount",
+      "AltPatientID",
+      "Units",
+      "Visit/Supply/Expense",
+      "Last Action Taken",
+      "Recheck",
+      "Custom Column",
+      "StartDate",
+      "EndDate"
+    ],
+    "rows": 3,
+    "sha256": "4f22324f3330a2fc4714ecb4005268b7116ac313a31593b27f01959b6fd6ef21"
+  },
+  "hha_spaced": {
+    "sheet": "Detail Data",
+    "headers": [
+      "Patient Name",
+      "Contract",
+      "Invoice #",
+      "Visit Date",
+      "Amount",
+      "Paid Amount",
+      "Alt Patient ID",
+      "Units",
+      "Visit/Supply/Expense",
+      "Last Action Taken",
+      "Recheck",
+      "Custom Column",
+      "StartDate",
+      "EndDate"
+    ],
+    "rows": 3,
+    "sha256": "cf4e041b2305710bd70e922ed758fa33b1141b071d7ddb29a6ba61bdbcbaac25"
+  },
+  "_source": {
+    "archive": "Collection Transformer v4.0.0 (1).zip",
+    "sha256": "c64e4225daa6dbd8be0150a865aff821c43c83adff49e45d4d532d7e5358491a",
+    "synthetic_data_only": true
+  }
+}

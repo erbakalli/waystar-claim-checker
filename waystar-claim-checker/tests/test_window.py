@@ -12,7 +12,7 @@ for folder in (ROOT / "src", ROOT.parent / "Kantime-engine-main" / "src"):
 from kantime_engine.state import LifecycleState
 from kantime_engine.ui.window import EngineWindow
 from waystar_claim_checker.window import WaystarWindow
-from waystar_claim_checker.application import create_application
+from waystar_claim_checker.application import create_application, LOGIN_URL
 from waystar_claim_checker.pages import CLAIMS_URL, HH_CLAIMS_URL
 from kantime_engine.controller import EngineController
 
@@ -58,10 +58,10 @@ class ExportRecoveryWindowTests(unittest.TestCase):
                 startfile.assert_not_called()
             window.show_error.assert_called_once()
 
-    def test_waystar_shows_both_output_shortcuts(self):
+    def test_waystar_shows_only_the_output_file_shortcut(self):
         branding = create_application().spec.branding
         self.assertTrue(branding.show_output_file)
-        self.assertTrue(branding.show_output_folder)
+        self.assertFalse(branding.show_output_folder)
         self.assertEqual(branding.output_file_button_label, "Open Output File")
         self.assertEqual(branding.output_folder_button_label, "Open Output Folder")
 
@@ -93,7 +93,7 @@ class ExportRecoveryWindowTests(unittest.TestCase):
         personal.detach.assert_called()
         self.assertIs(controller._login_browser, separate)
 
-    def test_open_browser_switches_payer_url_on_the_same_session(self):
+    def test_open_browser_uses_login_url_and_keeps_payer_routing_on_the_same_session(self):
         app = create_application()
         controller = EngineController(app)
         controller._user = Mock()
@@ -101,13 +101,26 @@ class ExportRecoveryWindowTests(unittest.TestCase):
         browser = Mock()
         with patch("kantime_engine.controller.BrowserSession", return_value=browser) as factory:
             controller._open_browser({"agency": "Any agency", "payer": "NGS"})
-            self.assertEqual(browser.spec.start_url, CLAIMS_URL)
+            self.assertEqual(browser.spec.start_url, LOGIN_URL)
             controller._open_browser({"agency": "Any agency", "payer": "HH - Medicare"})
-            self.assertEqual(browser.spec.start_url, HH_CLAIMS_URL)
+            self.assertEqual(browser.spec.start_url, LOGIN_URL)
             self.assertEqual(browser.spec.page_url_patterns, ("analytics.ecorpnet.com", "tabappid=85"))
             factory.assert_called_once()
             self.assertEqual(browser.open_window.call_count, 2)
             browser.close.assert_not_called()
+
+    def test_login_launch_preserves_claims_integration_for_both_browser_modes(self):
+        app = create_application()
+        for payer, claims_url in (("NGS", CLAIMS_URL), ("HH - Medicare", HH_CLAIMS_URL),
+                                  ("Automatic", CLAIMS_URL)):
+            variant = app.resolve("Any agency", payer)
+            for mode in ("Separate automation window", "Use my open Edge"):
+                with self.subTest(payer=payer, mode=mode):
+                    launch = app.automation.browser_spec_for_inputs({"browser_mode": mode}, variant)
+                    self.assertEqual(launch.start_url, LOGIN_URL)
+                    self.assertEqual(variant.browser.start_url, claims_url)
+                    self.assertEqual(launch.page_url_patterns, variant.browser.page_url_patterns)
+                    self.assertEqual(bool(launch.existing_edge_user_data_dir), mode == "Use my open Edge")
 
     def test_both_agencies_offer_both_payers_without_a_large_header(self):
         application = create_application()
